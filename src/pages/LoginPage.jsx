@@ -1,16 +1,23 @@
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import FormField from '../components/FormField';
+import { loginUser } from '../utils/api';
 import { validateLoginForm } from '../utils/validation';
 
-export default function LoginPage() {
+export default function LoginPage({ onLoginSuccess }) {
   const [formValues, setFormValues] = useState({
     email: '',
     password: '',
   });
   const [errors, setErrors] = useState({});
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [apiError, setApiError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const formRef = useRef(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const redirectPath = location.state?.from?.pathname || '/dashboard';
+  const wasRedirectedFromProtectedRoute = Boolean(location.state?.from);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -19,19 +26,19 @@ export default function LoginPage() {
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
-    if (isSubmitted) {
-      setIsSubmitted(false);
+    if (apiError) {
+      setApiError('');
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const validationErrors = validateLoginForm(formValues);
     const errorKeys = Object.keys(validationErrors);
 
     if (errorKeys.length > 0) {
       setErrors(validationErrors);
-      setIsSubmitted(false);
+      setApiError('');
 
       // Focus first invalid form input (DOM fundamentals)
       const firstInvalidInput = formRef.current?.querySelector(`[name="${errorKeys[0]}"]`);
@@ -40,7 +47,25 @@ export default function LoginPage() {
     }
 
     setErrors({});
-    setIsSubmitted(true);
+    setApiError('');
+    setIsSubmitting(true);
+
+    try {
+      const response = await loginUser({
+        email: formValues.email.trim(),
+        password: formValues.password,
+      });
+
+      onLoginSuccess?.(response.data?.user || null);
+      navigate(redirectPath, { replace: true });
+    } catch (error) {
+      if (error.errors && Object.keys(error.errors).length > 0) {
+        setErrors(error.errors);
+      }
+      setApiError(error.message || 'Invalid email or password.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -58,19 +83,21 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {isSubmitted && (
+        {wasRedirectedFromProtectedRoute && !apiError && (
           <div
             role="status"
-            className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-800"
+            className="mt-6 rounded-lg border border-blue-200 bg-blue-50 p-3.5 text-sm text-blue-800"
           >
-            <p className="font-semibold">Login form validated successfully.</p>
-            <p className="mt-1 text-xs text-emerald-700">
-              This is a frontend-only interface.{' '}
-              <Link to="/dashboard" className="font-semibold underline hover:text-emerald-900">
-                Go to Dashboard
-              </Link>
-              .
-            </p>
+            Please log in to access private dashboard and blog creation pages.
+          </div>
+        )}
+
+        {apiError && (
+          <div
+            role="alert"
+            className="mt-6 rounded-lg border border-red-200 bg-red-50 p-3.5 text-sm text-red-700"
+          >
+            <p className="font-medium">{apiError}</p>
           </div>
         )}
 
@@ -101,9 +128,10 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            className="btn-primary mt-1 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-blue-700"
+            disabled={isSubmitting}
+            className="btn-primary mt-1 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Login
+            {isSubmitting ? 'Logging in...' : 'Login'}
           </button>
         </form>
 

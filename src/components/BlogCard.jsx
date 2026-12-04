@@ -1,5 +1,13 @@
+import { Link } from 'react-router-dom';
+
 function getAuthorInitials(name) {
-  const parts = name.trim().split(/\s+/);
+  const parts = String(name || 'Author')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) {
+    return 'AU';
+  }
   if (parts.length === 1) {
     return parts[0].slice(0, 2).toUpperCase();
   }
@@ -20,13 +28,18 @@ export default function BlogCard({ post }) {
         </div>
 
         <h3 className="mt-4 text-lg font-semibold leading-snug text-slate-900">
-          {post.title}
+          <Link
+            to={`/blogs/${post.id}`}
+            className="transition-colors duration-150 hover:text-blue-600"
+          >
+            {post.title}
+          </Link>
         </h3>
 
         <p className="mt-2.5 text-sm leading-relaxed text-slate-600">{post.excerpt}</p>
       </div>
 
-      <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
+      <div className="mt-6 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
         <div className="flex items-center gap-2.5">
           <span
             aria-hidden="true"
@@ -37,9 +50,12 @@ export default function BlogCard({ post }) {
           <span className="text-sm font-medium text-slate-800">{post.author}</span>
         </div>
 
-        <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
-          {post.status}
-        </span>
+        <Link
+          to={`/blogs/${post.id}`}
+          className="text-xs font-semibold text-blue-600 transition-colors hover:text-blue-700"
+        >
+          Read article &rarr;
+        </Link>
       </div>
     </article>
   );

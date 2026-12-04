@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 const PRIMARY_NAV_ITEMS = [
   { label: 'Home', to: '/' },
@@ -12,9 +12,11 @@ const AUTH_NAV_ITEMS = [
   { label: 'Register', to: '/register', variant: 'primary' },
 ];
 
-export default function Navbar() {
+export default function Navbar({ authUser, onLogout }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   // Close mobile menu on route navigation
   useEffect(() => {
@@ -34,6 +36,17 @@ export default function Navbar() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMenuOpen]);
+
+  const handleLogoutClick = async () => {
+    setIsLoggingOut(true);
+    try {
+      await onLogout?.();
+      setIsMenuOpen(false);
+      navigate('/login', { replace: true });
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
 
   const getDesktopLinkClass = ({ isActive }) =>
     [
@@ -109,18 +122,32 @@ export default function Navbar() {
             ))}
           </ul>
 
-          <ul className="flex items-center gap-2">
-            {AUTH_NAV_ITEMS.map((item) => (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  className={(state) => getAuthLinkClass(item.variant, state)}
-                >
-                  {item.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+          {authUser ? (
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-medium text-slate-700">{authUser.fullName}</span>
+              <button
+                type="button"
+                disabled={isLoggingOut}
+                onClick={handleLogoutClick}
+                className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isLoggingOut ? 'Logging out...' : 'Logout'}
+              </button>
+            </div>
+          ) : (
+            <ul className="flex items-center gap-2">
+              {AUTH_NAV_ITEMS.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    className={(state) => getAuthLinkClass(item.variant, state)}
+                  >
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          )}
         </nav>
 
         {/* Mobile Menu Button */}
@@ -182,21 +209,37 @@ export default function Navbar() {
             ))}
           </ul>
           <div className="mt-3 border-t border-slate-100 pt-3">
-            <ul className="flex flex-col gap-2">
-              <li>
-                <NavLink to="/login" className={getMobileLinkClass}>
-                  Login
-                </NavLink>
-              </li>
-              <li>
-                <NavLink
-                  to="/register"
-                  className="flex min-h-[44px] items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+            {authUser ? (
+              <div className="flex flex-col gap-2">
+                <p className="px-3.5 text-xs font-medium text-slate-500">
+                  Signed in as <strong className="text-slate-800">{authUser.fullName}</strong>
+                </p>
+                <button
+                  type="button"
+                  disabled={isLoggingOut}
+                  onClick={handleLogoutClick}
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Register
-                </NavLink>
-              </li>
-            </ul>
+                  {isLoggingOut ? 'Logging out...' : 'Logout'}
+                </button>
+              </div>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                <li>
+                  <NavLink to="/login" className={getMobileLinkClass}>
+                    Login
+                  </NavLink>
+                </li>
+                <li>
+                  <NavLink
+                    to="/register"
+                    className="flex min-h-[44px] items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+                  >
+                    Register
+                  </NavLink>
+                </li>
+              </ul>
+            )}
           </div>
         </nav>
       )}

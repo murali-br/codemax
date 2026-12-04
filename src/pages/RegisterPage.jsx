@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import FormField from '../components/FormField';
+import { registerUser } from '../utils/api';
 import { validateRegisterForm } from '../utils/validation';
 
 const INITIAL_FORM_STATE = {
@@ -13,7 +14,9 @@ const INITIAL_FORM_STATE = {
 export default function RegisterPage() {
   const [formValues, setFormValues] = useState(INITIAL_FORM_STATE);
   const [errors, setErrors] = useState({});
-  const [isRegistered, setIsRegistered] = useState(false);
+  const [apiError, setApiError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const formRef = useRef(null);
 
   const handleChange = (event) => {
@@ -23,19 +26,23 @@ export default function RegisterPage() {
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
-    if (isRegistered) {
-      setIsRegistered(false);
+    if (apiError) {
+      setApiError('');
+    }
+    if (successMessage) {
+      setSuccessMessage('');
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const validationErrors = validateRegisterForm(formValues);
     const errorKeys = Object.keys(validationErrors);
 
     if (errorKeys.length > 0) {
       setErrors(validationErrors);
-      setIsRegistered(false);
+      setApiError('');
+      setSuccessMessage('');
 
       const firstInvalidInput = formRef.current?.querySelector(`[name="${errorKeys[0]}"]`);
       firstInvalidInput?.focus();
@@ -43,8 +50,28 @@ export default function RegisterPage() {
     }
 
     setErrors({});
-    setIsRegistered(true);
-    setFormValues(INITIAL_FORM_STATE);
+    setApiError('');
+    setSuccessMessage('');
+    setIsSubmitting(true);
+
+    try {
+      const response = await registerUser({
+        fullName: formValues.fullName.trim(),
+        email: formValues.email.trim(),
+        password: formValues.password,
+        confirmPassword: formValues.confirmPassword,
+      });
+
+      setSuccessMessage(response.message || 'User registered successfully.');
+      setFormValues(INITIAL_FORM_STATE);
+    } catch (error) {
+      if (error.errors && Object.keys(error.errors).length > 0) {
+        setErrors(error.errors);
+      }
+      setApiError(error.message || 'Registration failed. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -62,19 +89,28 @@ export default function RegisterPage() {
           </p>
         </div>
 
-        {isRegistered && (
+        {successMessage && (
           <div
             role="status"
             className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-800"
           >
-            <p className="font-semibold">Registration validated successfully.</p>
+            <p className="font-semibold">{successMessage}</p>
             <p className="mt-1 text-xs text-emerald-700">
-              This is a frontend-only form preview.{' '}
+              Your account is ready.{' '}
               <Link to="/login" className="font-semibold underline hover:text-emerald-900">
                 Proceed to Login
               </Link>
               .
             </p>
+          </div>
+        )}
+
+        {apiError && (
+          <div
+            role="alert"
+            className="mt-6 rounded-lg border border-red-200 bg-red-50 p-3.5 text-sm text-red-700"
+          >
+            <p className="font-medium">{apiError}</p>
           </div>
         )}
 
@@ -129,9 +165,10 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            className="btn-primary mt-1 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-blue-700"
+            disabled={isSubmitting}
+            className="btn-primary mt-1 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Register
+            {isSubmitting ? 'Registering...' : 'Register'}
           </button>
         </form>
 

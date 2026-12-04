@@ -1,0 +1,72 @@
+import dotenv from 'dotenv';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+dotenv.config({ path: resolve(__dirname, '../.env') });
+
+const rawMongoUri = process.env.MONGODB_URI?.trim() || '';
+
+if (!rawMongoUri) {
+  throw new Error('Missing required environment variable: MONGODB_URI');
+}
+
+if (rawMongoUri.includes('<db_password>')) {
+  throw new Error(
+    'MONGODB_URI still contains the <db_password> placeholder. Replace <db_password> with your actual MongoDB Atlas password in backend/.env.'
+  );
+}
+
+if (!rawMongoUri.startsWith('mongodb+srv://') && !rawMongoUri.startsWith('mongodb://')) {
+  throw new Error('MONGODB_URI must be a valid MongoDB connection string.');
+}
+
+if (!process.env.JWT_SECRET) {
+  throw new Error('Missing required environment variable: JWT_SECRET');
+}
+
+if (
+  process.env.JWT_SECRET === 'your_secure_random_secret' ||
+  process.env.JWT_SECRET === 'replace_with_a_secure_random_secret'
+) {
+  throw new Error(
+    'JWT_SECRET still contains a placeholder value. Set a strong random secret in backend/.env.'
+  );
+}
+
+function parseExpiresInMs(expiresIn) {
+  const match = /^(\d+)([smhd])$/i.exec(String(expiresIn || '1d').trim());
+  if (!match) {
+    return 24 * 60 * 60 * 1000;
+  }
+  const value = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  const multipliers = {
+    s: 1000,
+    m: 60 * 1000,
+    h: 60 * 60 * 1000,
+    d: 24 * 60 * 60 * 1000,
+  };
+  return value * multipliers[unit];
+}
+
+const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '1d';
+
+export const env = {
+  nodeEnv: process.env.NODE_ENV || 'development',
+  isProduction: process.env.NODE_ENV === 'production',
+  port: Number(process.env.PORT) || 5000,
+  mongodbUri: rawMongoUri,
+  databaseName: process.env.DATABASE_NAME?.trim() || 'inkline_blog',
+  clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+  jwtSecret: process.env.JWT_SECRET,
+  jwtExpiresIn,
+  cookieMaxAgeMs: parseExpiresInMs(jwtExpiresIn),
+  cookieName: process.env.COOKIE_NAME || 'inkline_token',
+  csrfCookieName: process.env.CSRF_COOKIE_NAME || 'inkline_csrf',
+};
