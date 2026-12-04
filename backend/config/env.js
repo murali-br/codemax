@@ -62,7 +62,7 @@ export const env = {
   databaseName: process.env.DATABASE_NAME?.trim() || 'inkline_blog',
   clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean),
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn,

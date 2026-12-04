@@ -2,11 +2,13 @@
   "name": "blog-application-frontend",
   "private": true,
   "version": "1.0.0",
-  "description": "Responsive Blog Application Frontend built with React, Vite, and Tailwind CSS",
+  "description": "Responsive Blog Application built with React, Vite, Tailwind CSS, Express, and MongoDB",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:all": "npm install && npm --prefix backend install && npm run build",
+    "start": "npm --prefix backend start",
     "preview": "vite preview"
   },
   "dependencies": {

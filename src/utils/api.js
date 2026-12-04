@@ -1,11 +1,39 @@
 function getDefaultApiBaseUrl() {
   if (typeof window !== 'undefined' && window.location?.hostname) {
-    return `http://${window.location.hostname}:5000/api`;
+    const { hostname } = window.location;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return `http://${hostname}:5000/api`;
+    }
+    return '/api';
   }
   return 'http://localhost:5000/api';
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || getDefaultApiBaseUrl();
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || getDefaultApiBaseUrl()
+).replace(/\/+$/, '');
+
+const FALLBACK_TOKEN_KEY = 'inkline_cross_origin_token';
+
+function getFallbackToken() {
+  try {
+    return sessionStorage.getItem(FALLBACK_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function setFallbackToken(token) {
+  try {
+    if (token) {
+      sessionStorage.setItem(FALLBACK_TOKEN_KEY, token);
+    } else {
+      sessionStorage.removeItem(FALLBACK_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore restricted storage errors
+  }
+}
 
 function getCookieValue(name) {
   if (typeof document === 'undefined' || !document.cookie) {
@@ -33,6 +61,12 @@ async function requestJson(endpoint, { method = 'GET', body } = {}) {
     }
   }
 
+  // Only send Bearer fallback if third-party cookies were blocked by the browser
+  const fallbackToken = getFallbackToken();
+  if (fallbackToken && !getCookieValue('inkline_csrf')) {
+    headers.Authorization = `Bearer ${fallbackToken}`;
+  }
+
   let response;
   try {
     response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -58,6 +92,9 @@ async function requestJson(endpoint, { method = 'GET', body } = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401) {
+      setFallbackToken('');
+    }
     const apiError = new Error(
       data?.message || `Request failed with status ${response.status}.`
     );
@@ -76,11 +113,20 @@ export function registerUser({ fullName, email, password, confirmPassword }) {
   });
 }
 
-export function loginUser({ email, password }) {
-  return requestJson('/auth/login', {
+export async function loginUser({ email, password }) {
+  const data = await requestJson('/auth/login', {
     method: 'POST',
     body: { email, password },
   });
+
+  // If browser blocked cross-origin cookies, retain token in sessionStorage as Bearer fallback
+  if (!getCookieValue('inkline_csrf') && data?.data?.token) {
+    setFallbackToken(data.data.token);
+  } else {
+    setFallbackToken('');
+  }
+
+  return data;
 }
 
 export function fetchUserProfile() {
@@ -89,10 +135,14 @@ export function fetchUserProfile() {
   });
 }
 
-export function logoutUser() {
-  return requestJson('/auth/logout', {
-    method: 'POST',
-  });
+export async function logoutUser() {
+  try {
+    return await requestJson('/auth/logout', {
+      method: 'POST',
+    });
+  } finally {
+    setFallbackToken('');
+  }
 }
 
 export function fetchAllBlogs() {
