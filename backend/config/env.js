@@ -54,16 +54,25 @@ function parseExpiresInMs(expiresIn) {
 
 const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '1d';
 
+const vercelOrigins = [
+  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+  process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : '',
+].filter(Boolean);
+
+const configuredOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
   port: Number(process.env.PORT) || 5000,
   mongodbUri: rawMongoUri,
   databaseName: process.env.DATABASE_NAME?.trim() || 'inkline_blog',
-  clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
-    .split(',')
-    .map((origin) => origin.trim().replace(/\/+$/, ''))
-    .filter(Boolean),
+  clientOrigins: Array.from(new Set([...configuredOrigins, ...vercelOrigins])),
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn,
   cookieMaxAgeMs: parseExpiresInMs(jwtExpiresIn),
