@@ -1,13 +1,16 @@
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
-import { env } from './config/env.js';
+import { env, validateEnvironmentConfig } from './config/env.js';
 
-const app = createApp({ serveStatic: true });
+const app = createApp({ serveStatic: !process.env.VERCEL });
 
 let httpServer = null;
 
 async function startServer() {
   try {
+    validateEnvironmentConfig();
     await connectDatabase();
     httpServer = app.listen(env.port, () => {
       console.log(`Blog backend server listening on http://localhost:${env.port}`);
@@ -32,7 +35,13 @@ async function shutdownGracefully(signal) {
   }
 }
 
-process.on('SIGINT', () => shutdownGracefully('SIGINT'));
-process.on('SIGTERM', () => shutdownGracefully('SIGTERM'));
+const isMainModule =
+  Boolean(process.argv[1]) && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
-startServer();
+if (!process.env.VERCEL && isMainModule) {
+  process.on('SIGINT', () => shutdownGracefully('SIGINT'));
+  process.on('SIGTERM', () => shutdownGracefully('SIGTERM'));
+  startServer();
+}
+
+export default app;

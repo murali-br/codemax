@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { env } from './env.js';
+import { env, validateEnvironmentConfig } from './env.js';
 
 let listenersRegistered = false;
 let connectionPromise = null;
@@ -40,6 +40,8 @@ function classifyConnectionError(error) {
 }
 
 export async function connectDatabase() {
+  validateEnvironmentConfig();
+
   if (mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }

@@ -1,11 +1,37 @@
 {
-  "installCommand": "npm install && npm --prefix backend install",
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist",
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "inkline-blog-fullstack": {
+      "root": ".",
+      "framework": "vite",
+      "buildCommand": "npm run build",
+      "outputDirectory": "dist"
+    },
+    "backend": {
+      "root": "backend",
+      "framework": "express",
+      "entrypoint": "server.js"
+    }
+  },
   "rewrites": [
     {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "backend"
+      }
+    },
+    {
+      "source": "/assets/(.*)",
+      "destination": {
+        "service": "inkline-blog-fullstack"
+      }
+    },
+    {
       "source": "/((?!api/|assets/).*)",
-      "destination": "/index.html"
+      "destination": {
+        "service": "inkline-blog-fullstack",
+        "path": "/index.html"
+      }
     }
   ]
 }

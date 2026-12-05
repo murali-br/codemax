@@ -7,35 +7,6 @@ const __dirname = dirname(__filename);
 
 dotenv.config({ path: resolve(__dirname, '../.env') });
 
-const rawMongoUri = process.env.MONGODB_URI?.trim() || '';
-
-if (!rawMongoUri) {
-  throw new Error('Missing required environment variable: MONGODB_URI');
-}
-
-if (rawMongoUri.includes('<db_password>')) {
-  throw new Error(
-    'MONGODB_URI still contains the <db_password> placeholder. Replace <db_password> with your actual MongoDB Atlas password in backend/.env.'
-  );
-}
-
-if (!rawMongoUri.startsWith('mongodb+srv://') && !rawMongoUri.startsWith('mongodb://')) {
-  throw new Error('MONGODB_URI must be a valid MongoDB connection string.');
-}
-
-if (!process.env.JWT_SECRET) {
-  throw new Error('Missing required environment variable: JWT_SECRET');
-}
-
-if (
-  process.env.JWT_SECRET === 'your_secure_random_secret' ||
-  process.env.JWT_SECRET === 'replace_with_a_secure_random_secret'
-) {
-  throw new Error(
-    'JWT_SECRET still contains a placeholder value. Set a strong random secret in backend/.env.'
-  );
-}
-
 function parseExpiresInMs(expiresIn) {
   const match = /^(\d+)([smhd])$/i.exec(String(expiresIn || '1d').trim());
   if (!match) {
@@ -52,6 +23,8 @@ function parseExpiresInMs(expiresIn) {
   return value * multipliers[unit];
 }
 
+const rawMongoUri = process.env.MONGODB_URI?.trim() || '';
+const jwtSecret = process.env.JWT_SECRET?.trim() || '';
 const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '1d';
 
 const vercelOrigins = [
@@ -66,6 +39,35 @@ const configuredOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
   .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
+export function validateEnvironmentConfig() {
+  if (!rawMongoUri) {
+    throw new Error('Missing required environment variable: MONGODB_URI');
+  }
+
+  if (rawMongoUri.includes('<db_password>')) {
+    throw new Error(
+      'MONGODB_URI still contains the <db_password> placeholder. Replace <db_password> with your actual MongoDB Atlas password.'
+    );
+  }
+
+  if (!rawMongoUri.startsWith('mongodb+srv://') && !rawMongoUri.startsWith('mongodb://')) {
+    throw new Error('MONGODB_URI must be a valid MongoDB connection string.');
+  }
+
+  if (!jwtSecret) {
+    throw new Error('Missing required environment variable: JWT_SECRET');
+  }
+
+  if (
+    jwtSecret === 'your_secure_random_secret' ||
+    jwtSecret === 'replace_with_a_secure_random_secret'
+  ) {
+    throw new Error(
+      'JWT_SECRET still contains a placeholder value. Set a strong random secret.'
+    );
+  }
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
@@ -73,7 +75,7 @@ export const env = {
   mongodbUri: rawMongoUri,
   databaseName: process.env.DATABASE_NAME?.trim() || 'inkline_blog',
   clientOrigins: Array.from(new Set([...configuredOrigins, ...vercelOrigins])),
-  jwtSecret: process.env.JWT_SECRET,
+  jwtSecret,
   jwtExpiresIn,
   cookieMaxAgeMs: parseExpiresInMs(jwtExpiresIn),
   cookieName: process.env.COOKIE_NAME || 'inkline_token',
