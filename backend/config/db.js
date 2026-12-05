@@ -84,13 +84,16 @@ export async function connectDatabase() {
   mongooseCache.promise = mongoose
     .connect(env.mongodbUri, {
       dbName: env.databaseName,
-      serverSelectionTimeoutMS: 5000,
-      connectTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 8000,
+      connectTimeoutMS: 8000,
       maxPoolSize: 10,
     })
     .then((connection) => {
       mongooseCache.conn = connection.connection;
-      const dbLabel = env.mongodbUri.startsWith('mongodb+srv://') ? 'MongoDB Atlas' : 'MongoDB';
+      const dbLabel =
+        env.mongodbUri.startsWith('mongodb+srv://') || env.mongodbUri.includes('.mongodb.net')
+          ? 'MongoDB Atlas'
+          : 'MongoDB';
       console.log(
         `${dbLabel} connected: ${connection.connection.host}/${connection.connection.name}`
       );

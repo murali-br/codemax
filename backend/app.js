@@ -70,13 +70,15 @@ export function createApp({ serveStatic = false } = {}) {
     }
 
     const isDbConnected = mongoose.connection.readyState === 1;
-    const dbLabel = env.mongodbUri.startsWith('mongodb+srv://') ? 'MongoDB Atlas' : 'MongoDB';
+    const isAtlasUri =
+      env.mongodbUri.startsWith('mongodb+srv://') || env.mongodbUri.includes('.mongodb.net');
+    const dbLabel = isAtlasUri ? 'MongoDB Atlas' : 'MongoDB';
     res.status(isDbConnected ? 200 : 503).json({
       success: isDbConnected,
       database: mongoose.connection.name || env.databaseName,
       configured: {
         hasMongoUri: Boolean(env.mongodbUri),
-        isAtlasUri: env.mongodbUri.startsWith('mongodb+srv://'),
+        isAtlasUri,
         hasJwtSecret: Boolean(env.jwtSecret),
         nodeEnv: env.nodeEnv,
       },
