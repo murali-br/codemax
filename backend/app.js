@@ -50,21 +50,22 @@ export function createApp({ serveStatic = false } = {}) {
     try {
       await connectDatabase();
       return next();
-    } catch {
+    } catch (error) {
       return res.status(503).json({
         success: false,
-        message: 'Database service is not connected. Please try again shortly.',
+        message: error?.message || 'Database service is not connected. Please try again shortly.',
       });
     }
   }
 
   // API health check route
   app.get('/api/health', async (req, res) => {
+    let connectionError = '';
     if (mongoose.connection.readyState !== 1) {
       try {
         await connectDatabase();
-      } catch {
-        // Handled below via readyState check
+      } catch (error) {
+        connectionError = error?.message || 'Unable to connect to MongoDB.';
       }
     }
 
@@ -73,9 +74,15 @@ export function createApp({ serveStatic = false } = {}) {
     res.status(isDbConnected ? 200 : 503).json({
       success: isDbConnected,
       database: mongoose.connection.name || env.databaseName,
+      configured: {
+        hasMongoUri: Boolean(env.mongodbUri),
+        isAtlasUri: env.mongodbUri.startsWith('mongodb+srv://'),
+        hasJwtSecret: Boolean(env.jwtSecret),
+        nodeEnv: env.nodeEnv,
+      },
       message: isDbConnected
         ? `Blog Application backend server and ${dbLabel} are running.`
-        : `Blog Application backend is running, but ${dbLabel} is not connected.`,
+        : connectionError || `Blog Application backend is running, but ${dbLabel} is not connected.`,
     });
   });
 
